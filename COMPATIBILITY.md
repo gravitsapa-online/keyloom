@@ -1,94 +1,95 @@
-# Совместимость Keyloom
+# Keyloom compatibility
 
-Единица проверки — конкретное поле, направление смены раскладки и способ
-завершения слова. Успешный тест адресной строки не подтверждает работу
-редактора на произвольном сайте. [Запуск тестов](README.md#интерактивные-тесты-совместимости).
+Each result applies to a specific field, layout direction, and trigger.
+An address bar result does not establish support for editors on other sites.
+See [how to run the tests](README.md#interactive-compatibility-tests).
 
-## Автоматизированные сценарии
+## Automated scenarios
 
-Ввод с клавиатуры заканчивается пробелом. Тест проверяет результат и раскладку:
+The baseline suite types a word followed by Space and verifies both the
+resulting text and the active keyboard layout. Exact language fixtures are
+defined in [the test runner](tests/compatibility.swift).
 
-| Сценарий | Ввод | Ожидается |
+| Scenario | Input layout | Expected result |
 |---|---|---|
-| EN → RU | `ghbdtn` | `привет`, Russian |
-| RU → UK | `прывит` | `привіт`, Ukrainian |
-| RU → EN | `руддщ` | `hello`, ABC |
-| EN → EN | `hello` | исходное слово, ABC |
+| `ru` | ABC | Correct the word and switch to Russian |
+| `uk` | Russian | Correct the word and switch to Ukrainian |
+| `en` | Russian | Correct the word to `hello` and switch to ABC |
+| `keep` | ABC | Keep `hello` unchanged and stay on ABC |
 
-### Условия проверки
+### Test environment
 
 Keyloom Dev 0.1.0, macOS 27.2 (26B123), Safari 27.2, Chrome 159.0.8154.113.
-Тестовые документы и HTML-страницы создаются заново. Между нажатиями
-проходит не менее 75 мс. Время измеряется от нажатия пробела до момента,
-когда тест видит правильный текст и раскладку. Для EN → EN дополнительно
-проверяется, что текст не изменился спустя 350 мс. Это функциональный тест,
-не статистическая оценка частоты ошибок.
+Each run creates fresh documents and HTML pages. Keystrokes are at least
+75 ms apart. Timing starts at Space and ends when the runner observes the
+expected text and layout. The control case checks again after 350 ms.
+These functional checks do not estimate the overall error rate.
 
-### Результаты 23 декабря 2026
+### December 23, 2026
 
-| Поле | EN → RU | RU → UK | RU → EN | EN → EN |
+| Field | EN → RU | RU → UK | RU → EN | EN → EN |
 |---|---|---|---|---|
-| Finder: поиск и переименование | 2/2 | 2/2 | 2/2 | 2/2 |
-| Safari: обычный `input` | Без замены | Другой текст | Текст короче | Да |
-| Safari: `input` без автокоррекции, `textarea`, поиск, `contenteditable`, адрес | 5/5 | 5/5 | 5/5 | 5/5 |
-| Chrome: те же пять полей и обычный `input` | 6/6 | 6/6 | 6/6 | 6/6¹ |
-| TextEdit: документ .txt | Да | Нестабильно² | Да | Да |
-| System Settings: поиск | Да | Да | Да | Да |
-| Spotlight: поиск | Да¹ | Да¹ | Да¹ | Да¹ |
+| Finder: search and rename | 2/2 | 2/2 | 2/2 | 2/2 |
+| Safari: default `input` | Unchanged | Wrong text | Shorter text | Pass |
+| Safari: `input` with autocorrect off, `textarea`, search, `contenteditable`, address bar | 5/5 | 5/5 | 5/5 | 5/5 |
+| Chrome: the same five fields plus default `input` | 6/6 | 6/6 | 6/6 | 6/6¹ |
+| TextEdit: plain text document | Pass | Intermittent² | Pass | Pass |
+| System Settings: search | Pass | Pass | Pass | Pass |
+| Spotlight: search | Pass¹ | Pass¹ | Pass¹ | Pass¹ |
 
-¹ В основном прогоне Chrome потерял фокус в контрольном сценарии,
-а Spotlight сохранил предыдущий запрос. Результаты этих сценариев взяты
-из отдельных повторных прогонов с активной вкладкой и пустым поиском.
+¹ Chrome lost focus during the control case, and Spotlight retained a previous
+query. These results come from separate reruns with the test tab active and
+the search field empty.
 
-² В основном прогоне текст не совпал, в отдельном повторе проверка прошла.
-Причина не установлена.
+² The first run returned unexpected text. A separate rerun passed. The cause
+remains unknown.
 
-В обычном `input` Safari в диагностических прогонах наблюдалось событие
-`insertReplacementText` через 19–26 мс после пробела. В других случаях
-слово оставалось без изменений. Keyloom не пытается повторно записать
-слово поверх уже изменившегося текста.
+In diagnostic runs, Safari's default `input` sometimes emitted
+`insertReplacementText` 19–26 ms after Space. In other runs the word remained
+unchanged. Keyloom does not retry a write over text that has already changed.
 
-Для 47 успешных переключений основного прогона и отдельной проверки
-Spotlight медиана составила 56 мс, P95 — 94 мс. Контрольный сценарий
-и отдельный повтор TextEdit в расчёт не входят.
+Across 47 successful switches from the main run and the Spotlight rerun,
+median latency was 56 ms and P95 was 94 ms. These figures exclude the
+control case and the separate TextEdit rerun.
 
-## Поиск без пробела и отмена, 24 декабря 2026
+## Search without Space and undo — December 24, 2026
 
-В каждом успешном сценарии проверены текст и раскладка после паузы и после ⌃⌥Z.
+Each passing case verified the text and layout after a pause and again
+after ⌃⌥Z. Finder rename used Space instead of a pause.
 
-| Поле | Результат |
+| Field | Result |
 |---|---|
-| Finder — поиск | EN → RU, RU → UK, RU → EN |
-| Finder — переименование (с пробелом) | EN → RU, RU → UK, RU → EN |
+| Finder: search | EN → RU, RU → UK, RU → EN |
+| Finder: rename | EN → RU, RU → UK, RU → EN |
 | Spotlight | EN → RU, RU → EN |
 | System Settings | EN → RU, RU → UK |
-| Pages, Numbers, Keynote 14.5 — Find | EN → RU |
-| Telegram, WhatsApp, Viber — поиск | EN → RU |
-| Slack — поиск | Пропущен: поле непустое |
-| Pages — текст документа | Пропущен: в фокусе AXScrollArea |
+| Pages, Numbers, Keynote 14.5: Find | EN → RU |
+| Telegram, WhatsApp, Viber: search | EN → RU |
+| Slack: search | Skipped: field was not empty |
+| Pages: document body | Skipped: focus was on `AXScrollArea` |
 
-## Проверки за пределами автоматического прогона
+## Additional coverage
 
-| Приоритет | Приложения и поля | Статус |
+| Priority | Apps and fields | Status |
 |---|---|---|
-| P0 | OpenCode: ввод сообщения; Terminal: строка оболочки; Chrome: Google Search | Проверялись вручную на предыдущих dev-сборках |
-| P0 | Telegram: ввод сообщения | Подтверждено пользователем на предыдущей сборке |
-| P0 | Safari и Chrome: поиск по странице, Gmail, Google Docs, Google Sheets | Не проверено |
-| P0 | Firefox: адресная строка, обычные поля, редакторы | Не проверено |
-| P0 | Notes, Mail, Messages, Open / Save As | Не проверено |
-| P1 | Edge, Brave, Arc, Opera, Vivaldi, Yandex | Не проверено |
-| P1 | Slack, WhatsApp, Teams, Discord, Signal, Zoom, Viber — сообщения | Не проверено |
-| P1 | Word, Excel, PowerPoint, Outlook, LibreOffice, ячейки Numbers и слайды Keynote | Не проверено |
-| P1 | Preview, Calendar, Reminders, Raycast, Alfred | Не проверено |
-| P1 | VS Code, Cursor, JetBrains, Xcode, iTerm2, Warp, Ghostty | Не проверено |
-| P2 | Notion, Obsidian, ChatGPT, Claude, Codex | Не проверено |
+| P0 | OpenCode composer, Terminal shell prompt, Google Search in Chrome | Manually verified on earlier development builds |
+| P0 | Telegram composer | User-confirmed on an earlier build |
+| P0 | Safari and Chrome: Find in Page, Gmail, Google Docs, Google Sheets | Untested |
+| P0 | Firefox: address bar, standard fields, editors | Untested |
+| P0 | Notes, Mail, Messages, Open and Save As dialogs | Untested |
+| P1 | Edge, Brave, Arc, Opera, Vivaldi, Yandex | Untested |
+| P1 | Slack, WhatsApp, Teams, Discord, Signal, Zoom, Viber: messages | Untested |
+| P1 | Word, Excel, PowerPoint, Outlook, LibreOffice, Numbers cells, Keynote slides | Untested |
+| P1 | Preview, Calendar, Reminders, Raycast, Alfred | Untested |
+| P1 | VS Code, Cursor, JetBrains, Xcode, iTerm2, Warp, Ghostty | Untested |
+| P2 | Notion, Obsidian, ChatGPT, Claude, Codex | Untested |
 
-## Дополнительные критерии
+## Further checks
 
-- Для редакторов нужна отдельная проверка стилей, отмены и позиции курсора.
-- Для поиска — автодополнение, выделение и ввод без пробела.
-- Для таблиц и IDE — отсутствие замен в формулах, коде и командах.
-- Для приватных полей — отсутствие чтения текста и замены. В текущих тестах
-  отказ при защищённом вводе и смене фокуса проверяется на имитации AX.
-- Для быстрых последовательностей — отсутствие дублирования, обрезания
-  и ошибочной смены раскладки после перехода в другое окно.
+- Editors: preserve formatting, undo behavior, and caret position.
+- Search: cover autocomplete, selections, and input without Space.
+- Spreadsheets and IDEs: leave formulas, code, and commands untouched.
+- Private fields: verify that Keyloom neither reads nor replaces protected
+  text. Current tests simulate secure input and focus changes with AX mocks.
+- Fast typing: check for duplicated or missing characters and unwanted
+  layout switches after changing windows.

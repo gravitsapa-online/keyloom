@@ -138,7 +138,7 @@ fn layout_hint(token: &str) -> Option<usize> {
         .trim_end_matches(['!', '?', '.', ',', ':', ';'])
         .to_lowercase();
     let word = lower.as_str();
-    // Some words (e.g. "дякую") use identical keys. Only switch the layout;
+    // Some words use identical keys in both layouts. Only switch the layout;
     // callers must not retype text that is already correct.
     if word.chars().count() >= 2 && word.chars().all(|c| ('а'..='я').contains(&c)) {
         let ru = MODELS[1].frequency(word);

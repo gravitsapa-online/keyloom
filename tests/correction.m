@@ -121,7 +121,7 @@ int main(void) {
         assert(!replaceRange(op, range, original, expected) && !writes);
         focus = op.field;
         // The user edited the word but the caret offset stayed the same.
-        contents = @"другое ";
+        contents = @"edited ";
         assert(!replaceRange(op, range, original, expected) && !writes);
         contents = original;
         secure = YES;
@@ -168,7 +168,7 @@ int main(void) {
         undo.ticket = generation;
         undo.plan = op.plan;
         undoEdit = nil;
-        contents = @"другое ";
+        contents = @"edited ";
         assert(!replaceRange(undo, undo.range, undo.corrected, undo.restoreText));
         contents = expected;
         applyEdit(undo, undo.range, undo.corrected, undo.restoreText);

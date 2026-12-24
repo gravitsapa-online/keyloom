@@ -1,13 +1,21 @@
 # Keyloom
 
-Фоновая утилита macOS для исправления раскладки EN / RU / UK после пробела
-или короткой паузы в строке поиска.
-Движок написан на Rust, меню и работа с полями ввода — на AppKit и Accessibility.
-Окна и значка в Dock нет. Управление через **K** в строке меню.
+Keyloom is a macOS menu bar utility that corrects words typed in the wrong
+keyboard layout and switches to the matching layout. It supports English,
+Russian, and Ukrainian. It runs locally, with no main window or Dock icon.
 
-## Разработка
+Type a word and press Space. In recognized search fields, you can also pause
+for about 550 ms after typing at least four letters at the end of the field.
+Keyloom checks the word without inserting a space.
 
-Нужны macOS 13+, Rust 1.88+ и Xcode Command Line Tools.
+**Undo Last Correction — ⌃⌥Z (Control + Option + Z)** restores the original
+word and layout. Use it within 30 seconds, before typing again, clicking, or
+switching apps. Keyloom verifies the field, caret, layout, and corrected text
+before undoing. Command + Z remains available to the active app.
+
+## Build and run
+
+Requirements: macOS 13 or later, Rust 1.88 or later, and Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/gravitsapa-online/keyloom.git
@@ -15,139 +23,126 @@ cd keyloom
 ./dev.sh
 ```
 
-Для первой сборки `.env` не нужен. Модели включены в репозиторий.
-Keyloom обрабатывает текст локально и не отправляет его на сервер.
+The script loads `.env.dev` if present, runs the tests, builds the app, and
+opens `outputs/Keyloom Dev.app` (`com.gravitsapa.keyloom.dev`). No environment
+file or Python installation is required. To build without launching, run
+`./package.sh dev`. Choose **Quit Keyloom** before rebuilding a running app.
 
-`./dev.sh` загружает `.env.dev`, запускает тесты, собирает и открывает
-`outputs/Keyloom Dev.app` (`com.gravitsapa.keyloom.dev`). Перед повторной
-сборкой выбери **Quit Keyloom** в меню. `./package.sh dev` только собирает и тестирует.
-Меню и статусы всегда на английском. При `KEYLOOM_DEV_SIGNING_IDENTITY=auto`
-используется доступный сертификат Apple Development или Developer ID Application.
-Если имён несколько, укажи SHA-1 нужного сертификата в `.env.dev`. Без сертификата
-используется ad hoc, и после пересборки macOS может потребовать доступ заново.
+With `KEYLOOM_DEV_SIGNING_IDENTITY=auto`, the build looks for an Apple
+Development or Developer ID Application certificate. If several identities
+match, set the certificate's SHA-1 fingerprint in `.env.dev`. Without a
+certificate, the build uses ad hoc signing, and macOS may request Accessibility
+access again after a rebuild.
 
-## Проверка
+## First use
 
-1. В меню **K → Open Accessibility Settings…** разреши Keyloom Dev управлять Mac.
-   Если переключатель включён, а статус всё ещё **Accessibility access required**,
-   удали старую запись через **−**, добавь текущую сборку через **+**
-   (**Show App in Finder**) и выбери **Restart Keyloom**.
-2. Убедись, что в меню написано **Auto-correction on**. В пустом документе
-   TextEdit и в поле браузера набери слово и пробел. Проверь `ghbdtn` → `привет`,
-   `ghbdsn` → `привіт`, `руддщ` → `hello` и `привыт` → `привіт`.
-   После каждой замены проверь активную раскладку.
-3. Нажми **Pause Auto-Correction** и повтори ввод — слово должно остаться как есть.
-   Пауза сохраняется между запусками. Для продолжения выбери **Enable Auto-Correction**.
+1. Enable the keyboard layouts you use in macOS. Keyloom recognizes ABC, US,
+   Russian, Ukrainian, and Ukrainian-PC.
+2. Choose **Open Accessibility Settings…** from the menu bar and grant
+   Keyloom Dev access. If the status still says **Accessibility access required**,
+   remove the old entry, add the current app using **Show App in Finder**, and
+   choose **Restart Keyloom**.
+3. Check that the menu says **Auto-correction on**. With ABC active, type
+   `ghbdtn` followed by Space in a blank TextEdit document. Check that the
+   word changes and Russian becomes active. Press ⌃⌥Z to restore the input.
+4. Choose **Pause Auto-Correction** to suspend corrections. This setting
+   persists across launches. Choose **Enable Auto-Correction** to resume.
 
-## Поиск и отмена
+## Privacy and editing
 
-В распознанном поисковом поле Keyloom ждёт около 0,55 с после последней
-буквы. Если курсор в конце и последнее слово состоит хотя бы из четырёх
-букв, Keyloom проверяет его без добавления пробела.
+Keyloom uses macOS Accessibility (AX) to inspect the focused field. It skips
+Secure Input, recognized password fields, selections, and uncertain focus.
+It processes text locally, does not log typed text or use the clipboard, and
+keeps only the latest verified correction in memory for undo.
 
-**⌃⌥Z (Control + Option + Z)** — `Undo Last Correction` в подсказке меню.
-Комбинация возвращает слово и предыдущую раскладку в течение 30 секунд
-после замены, до следующего ввода, клика или смены приложения. Хранится
-только одна замена в памяти. Перед отменой проверяются поле, курсор,
-раскладка и исправленный текст. Обычная отмена ⌘Z остаётся у приложения.
+Keyloom reads up to 40 UTF-16 code units before the caret. It prefers
+`AXStringForRange`, then `AXAttributedStringForRange`. For short single-line
+fields without either method, it can read `AXValue` if the field reports a
+length of at most 40 UTF-16 units.
 
-## Совместимость
+The [field policy](src/field.h) prefers atomic `AXReplaceRangeWithText`.
+Where supported, Keyloom can also verify a selection and replace it directly
+or send Unicode input to the same application. For Chromium and Electron,
+Keyloom requests the accessibility tree on activation and requires atomic
+replacement. It switches layouts only after verifying the result.
 
-Нет списка приложений. После пробела Keyloom запрашивает до 40 единиц UTF-16
-перед курсором в активном поле. При смене фокуса, выделенном тексте,
-защищённом вводе и в распознанных парольных полях обработка пропускается.
-Текст не сохраняется в журнале, буфер обмена не используется.
+Corrections may be skipped during fast typing, when a required layout is
+missing, or when an editor does not expose the necessary AX features.
+See the [compatibility matrix](COMPATIBILITY.md) for field-specific results.
 
-Keyloom выбирает способ работы по возможностям активного поля (`src/field.h`).
-Текст читается через `AXStringForRange`, затем по приоритету идёт
-`AXAttributedStringForRange`. Для коротких однострочных полей без этих
-методов доступно чтение `AXValue`, если поле сообщает длину не более 40
-единиц UTF-16. Приоритет записи — замена диапазона одной операцией
-`AXReplaceRangeWithText`. Если поле не объявляет этот метод, Keyloom
-проверяет поддержку выделения и записи в выделенный диапазон.
-Для Chromium и Electron (включая OpenCode) Keyloom запрашивает дерево доступности
-при активации приложения и требует замену одной операцией без выделения.
-При неподтверждённом системном фокусе, отсутствии нужной раскладки или
-истечении срока операции Keyloom пропускает исправление. После замены
-раскладка переключается только при подтверждённом результате.
-Если запись выделенного текста недоступна, Keyloom отправляет замену как
-Unicode-ввод в то же приложение. Нестандартные редакторы, терминалы и удалённые
-рабочие столы могут не поддерживать эти операции. При быстром наборе возможны
-пропуски. В Apple Terminal автозамена работает автоматически и подчиняется
-общей паузе. Выделение в Terminal не заменяет текст, поэтому
-Keyloom отправляет Backspace с проверкой курсора после каждого удаления.
-Если ввод прервётся, слово может остаться частично удалённым. В полноэкранных
-консольных программах Backspace может выполнять другую команду.
-В Terminal пропускаются слова короче трёх символов и распространённые команды. Переключение
-раскладки поддерживает установленные ABC, US, Russian и Ukrainian.
-В украинской раскладке Apple клавиши S и B дают «и» и «і» соответственно.
-Проверка из Russian: `прывит` → `привіт`, `справы` → `справи`.
-Для слов с одинаковыми клавишами, например `дякую`, Keyloom может переключить
-RU → UK без изменения текста. Это исправление раскладки, не перевод фраз.
+### Apple Terminal
 
-## Интерактивные тесты совместимости
+Terminal selects scrollback rather than editable text. Keyloom sends Backspace
+and checks the caret after each deletion before inserting the replacement.
+An interruption may leave a partially deleted word. Full-screen terminal
+programs may interpret Backspace differently. Keyloom skips common commands
+and words shorter than three characters in Terminal. The global pause applies
+to Terminal as well.
 
-[Матрица совместимости](COMPATIBILITY.md) содержит результаты проверок по полям.
-Обычная сборка запускает только Rust-тесты и изолированные проверки AX с имитацией
-ответов macOS. Интерактивный тест запускается отдельно из корня проекта:
+## Language models
+
+Each bundled model contains frequencies for 220,000 word forms and trigram
+probabilities. Keyloom compares candidates by physical key position, uses
+trigrams for unfamiliar words, and considers up to three preceding words to
+resolve Russian and Ukrainian ambiguities. If spellings match and the scores
+are close, Russian is the default without context. Words are limited to
+36 characters, with stricter thresholds for short words.
+
+The Apple Ukrainian and Ukrainian-PC layouts swap the S and B keys. If a
+word uses identical keys in both layouts, Keyloom can switch layouts without
+rewriting the word. It does not translate text.
+
+The derived [wordfreq 3.1.1 data](models/NOTICE.md) is distributed under
+CC BY-SA 4.0. To regenerate the models:
 
 ```bash
-./compatibility.sh                       # базовая матрица, четыре сценария
-./compatibility.sh finder safari         # все направления для двух приложений
+uv run --no-project --with wordfreq==3.1.1 models/generate.py
+```
+
+## Interactive compatibility tests
+
+Normal builds run Rust tests and isolated native tests with simulated AX
+responses. Run interactive tests separately from the repository root:
+
+```bash
+./compatibility.sh                       # Four scenarios across the baseline apps
+./compatibility.sh finder safari         # Four scenarios in selected apps
 swift tests/compatibility.swift ru idle undo finder settings spotlight
 swift tests/compatibility.swift ru idle undo office chats
-swift tests/compatibility.swift ru finder safari chrome textedit settings spotlight
 swift tests/compatibility.swift uk finder safari
 swift tests/compatibility.swift en textedit
 swift tests/compatibility.swift keep chrome
 ```
 
-`idle` проверяет поиск без пробела, `undo` — возврат текста и раскладки.
-`office` создаёт временные документы Pages, Numbers и Keynote и временно
-очищает системную строку Find, `chats` открывает поиск в мессенджерах.
-Тест пропускает непустые поля поиска. Приложения могут передать тестовый
-запрос на сервер при вводе.
+Run Keyloom Dev with **Auto-correction on**, grant the terminal Accessibility
+access, and enable ABC, Russian, and Ukrainian. macOS may request Automation
+access for the test apps. Open System Settings with an empty search field
+before `settings` and close Spotlight before `spotlight`.
 
-Нужны запущенный Keyloom Dev со статусом **Auto-correction on**, разрешение
-Accessibility для терминала, раскладки ABC, Russian и Ukrainian. Для Finder
-и TextEdit macOS может запросить разрешение Automation. Перед сценарием
-`settings` открой System Settings с пустой строкой поиска, перед `spotlight`
-закрой Spotlight. Во время прогона не переключай окна и не печатай:
-тест занимает клавиатуру, создаёт временные документы и локальные HTML-страницы,
-меняет раскладку, затем возвращает исходное приложение и раскладку.
-Запросы из адресной строки не отправляются нажатием Enter, но браузер
-может запрашивать подсказки у своей поисковой системы.
+Leave the keyboard and windows alone during a run. The suite creates temporary
+documents and local HTML pages, switches focus and layouts, then restores the
+original app and layout. `office` temporarily clears the system Find string
+and creates iWork documents. `chats` opens messenger search fields. The suite
+skips nonempty search fields. It does not press Return to submit browser
+queries, but apps may send typed queries to their suggestion services.
 
-Сценарии: `ru` — `ghbdtn` → `привет`, `uk` — `прывит` → `привіт`,
-`en` — `руддщ` → `hello`, `keep` — `hello` без замены.
-Каждый проверяет текст после пробела и фактическую раскладку. Для браузеров
-тест отделяет выделенную подсказку от введённой части; в TextEdit допускается
-автозаглавная первая буква. Время измеряется от пробела до наблюдения текста
-и раскладки, включая задержки чтения AX. В отчёте `outputs/compatibility-*.md`
-`FAIL` означает несовпадение или потерю фокуса, `SKIP` — невозможность начать
-проверку. Оба дают ненулевой код завершения. Аргумент `debug` показывает
-метаданные AX, не содержимое полей.
+The [scenarios](COMPATIBILITY.md#automated-scenarios) check both text and
+layout. `idle` omits Space in search fields, `undo` checks restoration, and
+`debug` prints AX metadata without field contents. Browser checks exclude
+selected autocomplete suggestions. TextEdit may capitalize the first letter.
 
-## Распознавание
+Individual runs write `outputs/compatibility-*.md`. The shell script also
+writes `outputs/matrix-*.md`. `FAIL` indicates a mismatch or lost focus;
+`SKIP` indicates that a check could not start. Either produces a nonzero exit.
 
-Для каждого из трёх языков в приложение встроены частоты 220 000 словоформ
-и модель триграмм. Движок сравнивает частотность оригинала и вариантов
-по клавишам, для незнакомых слов проверяет вероятность последовательностей
-букв. Для выбора RU/UK учитывается до трёх предыдущих слов в текущем фрагменте.
-Если написание совпадает и контекста нет, при близких оценках выбирается RU.
-Максимальная длина — 36 символов. Для коротких слов пороги строже.
+## Release builds
 
-Данные [wordfreq 3.1.1](models/NOTICE.md) распространяются по CC BY-SA 4.0.
-Для пересборки моделей: `uv run --no-project --with wordfreq==3.1.1 models/generate.py`.
-Для обычной сборки и работы Python не нужен.
+`./prod.sh` loads `.env.prod` and builds `outputs/Keyloom.app`
+(`com.gravitsapa.keyloom`). See [.env.example](.env.example) for settings.
+Development bundle IDs must end in `.dev`. Local environment files are
+excluded from Git.
 
-## Сборка для выпуска
-
-`./prod.sh` читает `.env.prod` и собирает `outputs/Keyloom.app`
-(`com.gravitsapa.keyloom`). Формат локальных файлов показан в `.env.example`.
-`KEYLOOM_BUNDLE_ID` задаёт идентификатор macOS; для dev обязателен суффикс `.dev`.
-Файлы окружений исключены из Git.
-
-Для release нужен `DEVELOPER_ID` — полное имя сертификата Developer ID Application
-из `security find-identity -v -p codesigning`. Если задан `NOTARY_PROFILE`,
-скрипт отправит ZIP на нотарификацию через профиль notarytool и проверит Gatekeeper.
+Set `DEVELOPER_ID` to the full Developer ID Application certificate name
+from `security find-identity -v -p codesigning`. If `NOTARY_PROFILE` is set,
+the script submits the ZIP to Apple's notary service using that keychain
+profile, staples the ticket, and verifies the app with Gatekeeper.
