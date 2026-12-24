@@ -3,6 +3,9 @@
 #import <ApplicationServices/ApplicationServices.h>
 #include <stdatomic.h>
 #import "field.h"
+#ifdef KEYLOOM_SPARKLE
+#import <Sparkle/Sparkle.h>
+#endif
 
 extern int suggest(const char *, bool, char *, size_t);
 static id monitor;
@@ -494,9 +497,41 @@ static void startMonitor(void) {
 
 @interface KeyloomMenu : NSObject <NSMenuDelegate>
 @property(strong) NSStatusItem *item;
+#ifdef KEYLOOM_SPARKLE
+@property(strong) SPUStandardUpdaterController *updates;
+@property BOOL updateAvailable;
+#endif
 @end
 
+#ifdef KEYLOOM_SPARKLE
+@interface KeyloomMenu () <SPUStandardUserDriverDelegate>
+@end
+#endif
+
 @implementation KeyloomMenu
+#ifdef KEYLOOM_SPARKLE
+- (BOOL)supportsGentleScheduledUpdateReminders { return YES; }
+- (BOOL)standardUserDriverShouldHandleShowingScheduledUpdate:(SUAppcastItem *)update
+                                       andInImmediateFocus:(BOOL)immediateFocus {
+    if (!immediateFocus) {
+        self.updateAvailable = YES;
+        self.item.length = NSVariableStatusItemLength;
+        self.item.button.imagePosition = NSImageLeft;
+        self.item.button.title = @"•";
+    }
+    return immediateFocus;
+}
+- (void)standardUserDriverWillFinishUpdateSession {
+    self.updateAvailable = NO;
+    self.item.button.title = @"";
+    self.item.button.imagePosition = NSImageOnly;
+    self.item.length = NSSquareStatusItemLength;
+}
+- (void)toggleChecks:(id)sender {
+    SPUUpdater *updater = self.updates.updater;
+    updater.automaticallyChecksForUpdates = !updater.automaticallyChecksForUpdates;
+}
+#endif
 - (void)refresh {
     BOOL trusted = AXIsProcessTrusted();
     if (IsSecureEventInputEnabled()) undoEdit = nil;
@@ -535,6 +570,15 @@ static void startMonitor(void) {
     [menu addItemWithTitle:@"Undo Last Correction    ⌃⌥Z" action:NULL keyEquivalent:@""];
     if (monitor && !undoKey) [menu addItemWithTitle:@"Shortcut unavailable" action:NULL keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];
+#ifdef KEYLOOM_SPARKLE
+    NSString *title = self.updateAvailable ? @"Update Available…" : @"Check for Updates…";
+    [menu addItemWithTitle:title action:@selector(checkForUpdates:) keyEquivalent:@""].target = self.updates;
+    NSMenuItem *checks = [menu addItemWithTitle:@"Automatically Check for Updates"
+                                        action:@selector(toggleChecks:) keyEquivalent:@""];
+    checks.target = self;
+    checks.state = self.updates.updater.automaticallyChecksForUpdates ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:NSMenuItem.separatorItem];
+#endif
     [menu addItemWithTitle:@"Quit Keyloom" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
 }
 - (void)reveal:(id)sender {
@@ -585,6 +629,10 @@ void run_menu(void) {
         NSMenu *menu = [NSMenu new];
         menu.delegate = controller;
         controller.item.menu = menu;
+#ifdef KEYLOOM_SPARKLE
+        controller.updates = [[SPUStandardUpdaterController alloc] initWithUpdaterDelegate:nil
+                                                                        userDriverDelegate:controller];
+#endif
         [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidActivateApplicationNotification
             object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
                 if (monitor) prepareEditor();
