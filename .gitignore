@@ -14,3 +14,13 @@ __pycache__/
 *.dSYM/
 /outputs/
 /target/
+
+# Local release tooling, notes and deployment assets
+/prod.sh
+/package.sh
+/scripts/sparkle.sh
+/scripts/deploy*
+/scripts/release*
+/deploy/
+/releases/
+/RELEASE.local.md

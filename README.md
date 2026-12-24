@@ -26,7 +26,7 @@ cd keyloom
 The script loads `.env.dev` if present, runs the tests, builds the app, and
 opens `outputs/Keyloom Dev.app` (`com.gravitsapa.keyloom.dev`). No environment
 file or Python installation is required. To build without launching, run
-`./package.sh dev`. Choose **Quit Keyloom** before rebuilding a running app.
+`./dev.sh --build-only`. Choose **Quit Keyloom** before rebuilding a running app.
 
 With `KEYLOOM_DEV_SIGNING_IDENTITY=auto`, the build looks for an Apple
 Development or Developer ID Application certificate. If several identities
@@ -135,14 +135,12 @@ Individual runs write `outputs/compatibility-*.md`. The shell script also
 writes `outputs/matrix-*.md`. `FAIL` indicates a mismatch or lost focus;
 `SKIP` indicates that a check could not start. Either produces a nonzero exit.
 
-## Release builds
+## Updates
 
-`./prod.sh` loads `.env.prod` and builds `outputs/Keyloom.app`
-(`com.gravitsapa.keyloom`). See [.env.example](.env.example) for settings.
-Development bundle IDs must end in `.dev`. Local environment files are
-excluded from Git.
-
-Set `DEVELOPER_ID` to the full Developer ID Application certificate name
-from `security find-identity -v -p codesigning`. If `NOTARY_PROFILE` is set,
-the script submits the ZIP to Apple's notary service using that keychain
-profile, staples the ticket, and verifies the app with Gatekeeper.
+Starting with 0.1.1, production builds use [Sparkle 2](https://sparkle-project.org/)
+to check `https://keyloom.gravitsapa.online/updates/appcast.xml` daily.
+Choose **Check for Updates…** to check immediately or **Automatically Check
+for Updates** to toggle scheduled checks. A dot on the menu bar icon indicates
+a pending background update. Installation requires user action by default.
+Update requests do not include typed text. Version 0.1.0 requires one manual
+upgrade. Development builds do not load Sparkle.
