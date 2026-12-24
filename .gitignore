@@ -1,0 +1,16 @@
+.env*
+!.env.example
+.DS_Store
+.idea/
+.venv/
+__pycache__/
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
+*.dSYM/
+/outputs/
+/target/

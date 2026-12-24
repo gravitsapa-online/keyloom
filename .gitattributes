@@ -1,0 +1,4 @@
+models/*.bin binary
+icons/*.icns binary
+icons/*.png binary
+*.sh text eol=lf

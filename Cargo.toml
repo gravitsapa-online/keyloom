@@ -1,0 +1,14 @@
+[package]
+name="keyloom"
+version="0.1.0"
+edition="2021"
+rust-version="1.88"
+description="Local keyboard layout correction for English, Russian and Ukrainian on macOS"
+repository="https://github.com/gravitsapa-online/keyloom"
+publish=false
+
+[build-dependencies]
+cc="1"
+
+[profile.dev]
+debug=0
